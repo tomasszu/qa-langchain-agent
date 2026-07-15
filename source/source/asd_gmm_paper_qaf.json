@@ -1,0 +1,2399 @@
+{
+  "_meta": {
+    "build_note": "First test run of the question->approach->finding schema on a single paper.",
+    "raw_layer_only": "No stance/verdict/interpretation. result.reported_text carries the paper's numbers and its own procedural logic, never a judgment about whether a finding supports an aim.",
+    "aims_reconstructed": "SUPERSEDED. Aims A1-A3 below are now VERBATIM from the intro (final paragraph). Reconstructed H1.x tree removed.",
+    "schema_extensions_flagged": [
+      "p + p_text: p is numeric (null when the paper reports only a bound); p_text is the verbatim report ('<0.001', '0.044'). Lets you keep faithfulness AND numeric sorting.",
+      "reconciliation.consistency_flags: internal tensions to verify (not orphans).",
+      "parallel parameters reported under one omnibus procedure are batched as multiple estimates[] inside one analysis node, rather than exploding into separate nodes. Split only across timepoints/models/tests. See chat for the batching rule."
+    ],
+    "aims_source": "Verbatim from Introduction, final paragraph."
+  },
+  "source": {
+    "design": "Retrospective analysis of prospectively collected data",
+    "database": "Multicenter ASD registry, 22 US academic spine centers (ClinicalTrials.gov NCT00738439), enrolled 2002 onward, IRB-approved, written informed consent",
+    "asd_definition_radiographic": "At least one of: coronal Cobb >20 deg, SVA >5 cm, PT >25 deg, or TK >60 deg",
+    "inclusion": [
+      "Posterior spinal fusion with UIV between T8 and L1 (inclusive), LIV >= S1",
+      "Complete radiographic follow-up at preoperative, 6-week, and 2-year timepoints"
+    ],
+    "exclusion": [
+      "PJK at 2 years (PJK angle < -28 deg AND PJK delta angle < -22 deg)",
+      "Revision surgery prior to or at 2-year follow-up"
+    ],
+    "base_n": 335,
+    "sample_handling": "GMM fit on complete-case cohort with radiographic data at all 3 modeled timepoints; FIML not used; patients missing any of the 3 timepoints excluded from GMM.",
+    "n_drift_notes": [
+      "ASA denominator = 328 (145/328, 44.2%).",
+      "6-week PROs excluded for high missingness (ODI n=165/335 [49%]; PCS/MCS n=103/335 [31%]).",
+      "1-year radiographs available for n=314/335 (used only as external validation and in a sensitivity analysis, not in the GMM)."
+    ],
+    "timeframe": "Enrolled 2002 onward",
+    "population_descriptors": {
+      "n": 335,
+      "female_pct": 74.9,
+      "age_mean_sd": "64.5 +/- 8.9 yr",
+      "bmi_mean_sd": "28.5 +/- 5.6 kg/m2",
+      "baseline_PI": "56.0 +/- 12.0 deg",
+      "baseline_PT": "25.5 +/- 9.2 deg",
+      "baseline_PI_LL": "21.3 +/- 17.9 deg",
+      "baseline_SVA": "71.5 +/- 69.3 mm",
+      "ASA_III_IV": "145/328 (44.2%)"
+    },
+    "derived_grouping": {
+      "note": "The primary grouping factor for nearly every downstream question is the GMM-derived latent class (an OUTPUT of Q1), not a pre-specified subgroup filter. filter_registry is therefore empty for this paper. Where your PON2022/CADS papers use pre-specified subgroups (e.g. 'Low thoracic UIV + fused to pelvis'), those would populate filter_registry.",
+      "classes": {
+        "Class 1": {
+          "label": "Corridor Escape",
+          "n": 22,
+          "pct": 6.6,
+          "desc": "all 4 parameters worsened postoperatively"
+        },
+        "Class 2": {
+          "label": "Minimal Change",
+          "n": 147,
+          "pct": 43.9,
+          "desc": "PI-LL corrected without corresponding pelvic derotation; largest class; predictor reference"
+        },
+        "Class 3": {
+          "label": "Large Correction",
+          "n": 34,
+          "pct": 10.1,
+          "desc": "large correction across all parameters, maintained at 2 years"
+        },
+        "Class 4": {
+          "label": "Moderate Correction",
+          "n": 132,
+          "pct": 39.4,
+          "desc": "moderate correction, stable across follow-up"
+        }
+      }
+    },
+    "aims": [
+      {
+        "id": "A1",
+        "parent": null,
+        "type": "primary",
+        "statement": "Distinct trajectory phenotypes would be identifiable even within a mechanically uncomplicated cohort."
+      },
+      {
+        "id": "A2",
+        "parent": null,
+        "type": "primary",
+        "statement": "Heterogeneous early postoperative alignment patterns would demonstrate radiographic convergence over time ('funneling')."
+      },
+      {
+        "id": "A3",
+        "parent": null,
+        "type": "exploratory",
+        "statement": "Whether patient-reported outcomes exhibited trajectory-linked recovery patterns alongside radiographic adaptation."
+      }
+    ],
+    "filter_registry": [
+      {
+        "id": "F1",
+        "label": "Base analytic cohort (inclusion criteria)",
+        "definition": {
+          "criteria": [
+            "Posterior spinal fusion with UIV T8-L1 (inclusive), LIV >= S1",
+            "Complete radiographic follow-up at pre-op, 6-week, and 2-year"
+          ],
+          "note": "Every question inherits F1 unless applies_filter overrides it."
+        },
+        "analytic_n": 335
+      }
+    ],
+    "grouping_registry": [
+      {
+        "id": "G1",
+        "label": "GMM latent class",
+        "derived_from": "Q1",
+        "note": "Analysis-derived grouping. Its per-level n is a RESULT (from Q1.classdesc), not a pre-countable filter n.",
+        "levels": {
+          "Class 1": "Corridor Escape (n=22)",
+          "Class 2": "Minimal Change (n=147, reference)",
+          "Class 3": "Large Correction (n=34)",
+          "Class 4": "Moderate Correction (n=132)"
+        }
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "Q1",
+      "question_root": "Do distinct latent classes of multivariate sagittal-alignment trajectory exist, and how many?",
+      "question_type": "classification",
+      "serves_aim": "A1",
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q1.fit",
+          "delta": "How many latent classes best fit the data by BIC?",
+          "approach": "multlcmm multivariate GMM modeling PT+UIV_PA+PI-LL+L4PA simultaneously; quadratic fixed time trend, random slope; time_std=months/10; linear link; 1-5 class grid search (50 random starts, max 30 iters); BIC selection + clinical interpretability.",
+          "analytic_n": 335,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "BIC k=1",
+                "value": 26101.7,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "BIC k=2",
+                "value": 25489.2,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "BIC k=3",
+                "value": 25205.4,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "BIC k=4",
+                "value": 25058.3,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "BIC k=5",
+                "value": 25081.5,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "log-likelihood (k=4)",
+                "value": -12447.74,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "free parameters (k=4)",
+                "value": 28,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": "min BIC at k=4; k=5 conv=2",
+            "reported_text": "4-class solution minimized BIC. k=5 did not converge (conv=2) and did not improve fit (LL identical to k=4). Final 4-class model converged (conv=1; LL=-12447.74; 28 params)."
+          },
+          "provenance": {
+            "section": "Results 2",
+            "table": null,
+            "figure": "Figure X"
+          }
+        },
+        {
+          "id": "Q1.minsize",
+          "delta": "Does the selected solution meet the minimum class-size criterion (n>=20)?",
+          "approach": "Prespecified minimum class size check (n>=20).",
+          "analytic_n": 335,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "min class n",
+                "value": 22,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Minimum class size n=22 (>=20 met)."
+          },
+          "provenance": {
+            "section": "Results 2",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q1.quality",
+          "delta": "How well separated are the classes?",
+          "approach": "Normalized classification entropy; posterior probabilities of class membership; proportion above probability thresholds.",
+          "analytic_n": 335,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "normalized entropy",
+                "value": 0.092,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "mean posterior probability",
+                "value": 0.947,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "% posterior >0.70",
+                "value": 93.1,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "per-class mean posterior (range)",
+                "value": "0.922-0.997",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Classification quality high: entropy 0.092, mean posterior 0.947, 93.1% with posterior >0.70, per-class mean posterior 0.922-0.997. NOTE: >0.80 and >0.90 thresholds were prespecified but not reported (see reconciliation.orphan_methods)."
+          },
+          "provenance": {
+            "section": "Results 2",
+            "table": null,
+            "figure": "Figure X"
+          }
+        },
+        {
+          "id": "Q1.sens1yr",
+          "delta": "Does adding the 1-year timepoint change the solution?",
+          "approach": "Sensitivity analysis: GMM refit with the 1-year timepoint added (n=314/335 with 1Y radiographs).",
+          "analytic_n": 314,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "added-1Y min class n",
+                "value": 1,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "added-1Y normalized entropy",
+                "value": 0.278,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "3-timepoint normalized entropy",
+                "value": 0.092,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Adding 1Y produced an unstable 4-class solution (min class n=1; entropy 0.278 vs 0.092 for 3-timepoint model), supporting retention of the 3-timepoint specification."
+          },
+          "provenance": {
+            "section": "Results 2 / Methods 5",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q1.classdesc",
+          "delta": "What are the resulting class sizes and trajectory labels?",
+          "approach": "Descriptive summary of GMM class assignments.",
+          "analytic_n": 335,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "Class 1 (Corridor Escape)",
+                "value": "n=22 (6.6%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 2 (Minimal Change)",
+                "value": "n=147 (43.9%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 3 (Large Correction)",
+                "value": "n=34 (10.1%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 4 (Moderate Correction)",
+                "value": "n=132 (39.4%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "C1 'Corridor Escape' n=22 (all 4 params worsened); C2 'Minimal Change' n=147 (PI-LL corrected without pelvic derotation); C3 'Large Correction' n=34 (large correction maintained); C4 'Moderate Correction' n=132 (moderate, stable)."
+          },
+          "provenance": {
+            "section": "Results 2",
+            "table": null,
+            "figure": "Figure X"
+          }
+        }
+      ],
+      "groups_by": null
+    },
+    {
+      "id": "Q2",
+      "question_root": "Do the latent classes differ in baseline demographics, comorbidity, and surgical/instrumentation characteristics?",
+      "question_type": "comparative",
+      "serves_aim": "A1",
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q2.demo_ns",
+          "delta": "In age, sex, BMI, ASA, Charlson, levels fused, UIV level, and operative time?",
+          "approach": "Between-class comparison: ANOVA/Kruskal-Wallis (continuous) or Fisher exact (categorical) across the 4 classes.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "age",
+                "value": null,
+                "ci": null,
+                "p": 0.356,
+                "p_text": "0.356",
+                "n": null
+              },
+              {
+                "measure": "sex",
+                "value": null,
+                "ci": null,
+                "p": 0.072,
+                "p_text": "0.072",
+                "n": null
+              },
+              {
+                "measure": "BMI",
+                "value": null,
+                "ci": null,
+                "p": 0.075,
+                "p_text": "0.075",
+                "n": null
+              },
+              {
+                "measure": "ASA class",
+                "value": null,
+                "ci": null,
+                "p": 0.824,
+                "p_text": "0.824",
+                "n": null
+              },
+              {
+                "measure": "Charlson comorbidity index",
+                "value": null,
+                "ci": null,
+                "p": 0.354,
+                "p_text": "0.354",
+                "n": null
+              },
+              {
+                "measure": "levels fused",
+                "value": null,
+                "ci": null,
+                "p": 0.164,
+                "p_text": "0.164",
+                "n": null
+              },
+              {
+                "measure": "UIV level",
+                "value": null,
+                "ci": null,
+                "p": 0.165,
+                "p_text": "0.165",
+                "n": null
+              },
+              {
+                "measure": "operative time",
+                "value": null,
+                "ci": null,
+                "p": 0.506,
+                "p_text": "0.506",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "No between-class differences in age (0.356), sex (0.072), BMI (0.075), ASA (0.824), Charlson (0.354), levels fused (0.164), UIV level (0.165), operative time (0.506)."
+          },
+          "provenance": {
+            "section": "Results 3",
+            "table": "Table 1",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q2.frailty",
+          "delta": "In frailty index?",
+          "approach": "Kruskal-Wallis between classes; epsilon-squared effect size; Bonferroni-corrected pairwise Wilcoxon.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "frailty index omnibus",
+                "value": null,
+                "ci": null,
+                "p": 0.044,
+                "p_text": "0.044",
+                "n": null
+              },
+              {
+                "measure": "epsilon-squared",
+                "value": 0.016,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "pairwise Class 2 vs Class 4",
+                "value": null,
+                "ci": null,
+                "p": 0.009,
+                "p_text": "0.009",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Frailty index differed (p=0.044, eps2=0.016); only Bonferroni-surviving pairwise difference was Class 2 vs Class 4 (p=0.009)."
+          },
+          "provenance": {
+            "section": "Results 3",
+            "table": "Table 1",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q2.priorsurg",
+          "delta": "In prior spine surgery history?",
+          "approach": "Fisher exact between classes.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "prior spine surgery omnibus",
+                "value": null,
+                "ci": null,
+                "p": 0.011,
+                "p_text": "0.011",
+                "n": null
+              },
+              {
+                "measure": "Class 3-4 rate",
+                "value": ">60%",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 1 rate",
+                "value": "36%",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Prior spine surgery differed (p=0.011): Class 3-4 rate >60%, Class 1 rate 36%. (Class 2 rate not stated in text - see consistency_flags.)"
+          },
+          "provenance": {
+            "section": "Results 3",
+            "table": "Table 1",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q2.surg_sig",
+          "delta": "In 3-column osteotomy, interbody fusion, EBL, and LIV level?",
+          "approach": "Fisher exact (categorical) / Kruskal-Wallis (EBL) between classes.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "3CO",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "any interbody fusion",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "EBL",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "EBL epsilon-squared",
+                "value": 0.049,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "LIV level",
+                "value": null,
+                "ci": null,
+                "p": 0.002,
+                "p_text": "0.002",
+                "n": null
+              },
+              {
+                "measure": "Class 3 3CO rate",
+                "value": "47%",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 3 EBL",
+                "value": "2372 +/- 1649 mL",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 1 S1-as-LIV rate",
+                "value": "23%",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 1 interbody rate",
+                "value": "100%",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "3CO (<0.001), any interbody (<0.001), EBL (<0.001, eps2=0.049), LIV level (0.002) all differed. Class 3 highest 3CO (47%) and greatest EBL (2372+/-1649 mL). Class 1 highest S1-as-LIV (23%) and universal interbody (100%)."
+          },
+          "provenance": {
+            "section": "Results 3",
+            "table": "Table 1",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q2.uivdist",
+          "delta": "In UIV level distribution?",
+          "approach": "Fisher exact (simulated p, B=5000) on UIV level distribution.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "T10",
+                "value": "181 (54%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "T11",
+                "value": "59 (18%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "T9",
+                "value": "40 (12%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "L1",
+                "value": "23 (7%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "T12",
+                "value": "16 (5%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "T8",
+                "value": "16 (5%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "UIV distribution omnibus",
+                "value": null,
+                "ci": null,
+                "p": 0.165,
+                "p_text": "0.165",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Most common UIV T10 (181, 54%), then T11 (59,18%), T9 (40,12%), L1 (23,7%), T12 (16,5%), T8 (16,5%); distribution did not differ across classes (p=0.165)."
+          },
+          "provenance": {
+            "section": "Results 3",
+            "table": "Table 1",
+            "figure": null
+          }
+        }
+      ],
+      "groups_by": "G1"
+    },
+    {
+      "id": "Q3",
+      "question_root": "Do the latent classes differ in baseline (preoperative) radiographic alignment?",
+      "question_type": "comparative",
+      "serves_aim": "A1",
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q3.gmmparams",
+          "delta": "Across the four GMM-modeled parameters and related sagittal measures?",
+          "approach": "One-way ANOVA/Kruskal-Wallis between classes at baseline; eta2/eps2 effect sizes; Bonferroni pairwise + compact letter display (CLD).",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "all GMM-modeled params omnibus",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "effect size range (eps2)",
+                "value": "0.248-0.497",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "PI-LL (dominant discriminator) eps2",
+                "value": 0.497,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "CLD PT/PI-LL/SVA/T1PA/UIV_PA/L1PA",
+                "value": "a|a|b|c",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "PT: C1,C2,C3,C4",
+                "value": "20.0 / 21.9 / 37.4 / 27.3 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "PI-LL: C1,C2,C3,C4",
+                "value": "4.4 / 11.2 / 49.7 / 27.9 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "SVA Class 3",
+                "value": "170.2 mm",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "All GMM-modeled parameters differed at baseline (all <0.001, eps2 0.248-0.497); PI-LL dominant (eps2=0.497). CLD a|a|b|c: Classes 1-2 low deformity, Class 3 most severe, Class 4 intermediate."
+          },
+          "provenance": {
+            "section": "Results 4",
+            "table": "Table 2",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q3.LL",
+          "delta": "In lumbar lordosis (L1-S1 and L4-S1)?",
+          "approach": "One-way ANOVA/Kruskal-Wallis between classes; CLD.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "LL L1-S1 CLD",
+                "value": "a|b|c|d",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "LL L1-S1 eps2",
+                "value": 0.398,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "LL L4-S1 CLD",
+                "value": "a|b|c|d",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "LL L4-S1 eta2",
+                "value": 0.276,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Both LL measures showed a|b|c|d (all four classes distinct): L1-S1 eps2=0.398, L4-S1 eta2=0.276."
+          },
+          "provenance": {
+            "section": "Results 4",
+            "table": "Table 2",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q3.thoracic_ns",
+          "delta": "In thoracic Cobb and T10-L2 kyphosis?",
+          "approach": "Between-class ANOVA/Kruskal-Wallis.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "thoracic Cobb",
+                "value": null,
+                "ci": null,
+                "p": 0.223,
+                "p_text": "0.223",
+                "n": null
+              },
+              {
+                "measure": "T10-L2 kyphosis",
+                "value": null,
+                "ci": null,
+                "p": 0.555,
+                "p_text": "0.555",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Thoracic Cobb (0.223) and T10-L2 kyphosis (0.555) did not differ across classes."
+          },
+          "provenance": {
+            "section": "Results 4",
+            "table": "Table 2",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q3.schwab",
+          "delta": "In preoperative coronal Schwab classifier distribution?",
+          "approach": "Pearson chi-square and Fisher exact (simulated p) on Schwab coronal classifier distribution.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "Pearson chi-square (df=9)",
+                "value": 9.29,
+                "ci": null,
+                "p": 0.411,
+                "p_text": "0.411",
+                "n": null
+              },
+              {
+                "measure": "Fisher exact simulated p",
+                "value": null,
+                "ci": null,
+                "p": 0.455,
+                "p_text": "0.455",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Coronal Schwab classifier distribution did not differ by class (chi2(9)=9.29, p=0.411; Fisher simulated p=0.455)."
+          },
+          "provenance": {
+            "section": "Results 4",
+            "table": null,
+            "figure": null
+          }
+        }
+      ],
+      "groups_by": "G1"
+    },
+    {
+      "id": "Q4",
+      "question_root": "Within each class, how do sagittal parameters change from baseline to 6 weeks and from baseline to 2 years?",
+      "question_type": "comparative",
+      "serves_aim": "A2",
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q4.pill_6w",
+          "delta": "PI-LL, baseline->6 weeks, per class?",
+          "approach": "Wilcoxon signed-rank (paired) within each class; median of paired differences.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "all classes omnibus",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C1",
+                "value": "+4.9 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C2",
+                "value": "-8.8 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C3",
+                "value": "-45.2 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C4",
+                "value": "-25.7 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "PI-LL changed significantly baseline->6W in every class (all <0.001); median d = +4.9 (C1), -8.8 (C2), -45.2 (C3), -25.7 (C4)."
+          },
+          "provenance": {
+            "section": "Results 5",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q4.pill_2y",
+          "delta": "PI-LL, baseline->2 years, per class?",
+          "approach": "Wilcoxon signed-rank (paired) within each class; median of paired differences.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "all classes omnibus",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C1",
+                "value": "+8.8 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C2",
+                "value": "-6.4 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C3",
+                "value": "-43.2 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "median dPI-LL C4",
+                "value": "-24.5 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "PI-LL changed significantly baseline->2Y in every class (all <0.001); median d = +8.8 (C1), -6.4 (C2), -43.2 (C3), -24.5 (C4)."
+          },
+          "provenance": {
+            "section": "Results 5",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q4.c2_nonresponse",
+          "delta": "In Class 2, do PT, SVA, and L1PA change baseline->2Y? (PI-LL/PT dissociation)",
+          "approach": "Wilcoxon signed-rank (paired) within Class 2.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [
+            "Q4.pill_2y"
+          ],
+          "result": {
+            "estimates": [
+              {
+                "measure": "PT",
+                "value": "d +1.0 deg",
+                "ci": null,
+                "p": 0.054,
+                "p_text": "0.054",
+                "n": null
+              },
+              {
+                "measure": "SVA",
+                "value": "d +6.9 mm",
+                "ci": null,
+                "p": 0.252,
+                "p_text": "0.252",
+                "n": null
+              },
+              {
+                "measure": "L1PA",
+                "value": "d 0 deg",
+                "ci": null,
+                "p": 0.332,
+                "p_text": "0.332",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "In Class 2, PT (d+1.0, p=0.054), SVA (d+6.9mm, p=0.252), and L1PA (d0, p=0.332) were not significantly changed despite significant PI-LL correction - the PI-LL/PT dissociation."
+          },
+          "provenance": {
+            "section": "Results 5",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q4.c1_worsen",
+          "delta": "In Class 1, do PT/PI-LL/UIV_PA/L4PA/L1PA/SVA/T1PA change (6W and 2Y)?",
+          "approach": "Wilcoxon signed-rank (paired) within Class 1.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "all 7 params, both timepoints",
+                "value": "increased from baseline",
+                "ci": null,
+                "p": null,
+                "p_text": "<=0.001",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "In Class 1, PT, PI-LL, UIV_PA, L4PA, L1PA, SVA, and T1PA all increased from baseline at both 6W and 2Y (all <=0.001)."
+          },
+          "provenance": {
+            "section": "Results 5",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q4.tk",
+          "delta": "Thoracic kyphosis (T2-T12), per class, both timepoints?",
+          "approach": "Wilcoxon signed-rank (paired) within each class.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "all classes, both timepoints",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<=0.005",
+                "n": null
+              },
+              {
+                "measure": "median dTK 6W: C1,C2,C3,C4",
+                "value": "-6.9 / -10.5 / -22.9 / -15.7 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "median dTK 2Y: C1,C2,C3,C4",
+                "value": "-4.1 / -12.4 / -25.4 / -19.7 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "TK changed significantly in all classes at both timepoints (all <=0.005). Median dTK 6W: -6.9/-10.5/-22.9/-15.7; 2Y: -4.1/-12.4/-25.4/-19.7."
+          },
+          "provenance": {
+            "section": "Results 5",
+            "table": null,
+            "figure": null
+          }
+        }
+      ],
+      "groups_by": "G1"
+    },
+    {
+      "id": "Q5",
+      "question_root": "Do the latent classes differ in postoperative radiographic alignment, and how does this evolve across 6 weeks, 1 year, and 2 years?",
+      "question_type": "comparative",
+      "serves_aim": "A2",
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q5.6w",
+          "delta": "At 6 weeks?",
+          "approach": "Between-class ANOVA/Kruskal-Wallis; Bonferroni pairwise Wilcoxon + CLD; eta2 effect sizes.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "Class 1 isolated on PT/PI-LL/T1PA/UIV_PA/L4PA/L1PA/SVA",
+                "value": "Bonferroni",
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "PJK absolute angle",
+                "value": null,
+                "ci": null,
+                "p": 0.738,
+                "p_text": "0.738",
+                "n": null
+              },
+              {
+                "measure": "PJK delta CLD",
+                "value": "a|a|b|b",
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "PJK delta eta2",
+                "value": 0.059,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "L4-S1",
+                "value": null,
+                "ci": null,
+                "p": 0.227,
+                "p_text": "0.227",
+                "n": null
+              },
+              {
+                "measure": "T10-L2",
+                "value": null,
+                "ci": null,
+                "p": 0.079,
+                "p_text": "0.079",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "At 6W Class 1 isolated across PT/PI-LL/T1PA/UIV_PA/L4PA/L1PA/SVA (Bonf <0.001); Classes 2/3/4 indistinguishable on most. PJK abs NS (0.738); PJK delta a|a|b|b (<0.001, eta2=0.059). L4-S1 (0.227) and T10-L2 (0.079) NS."
+          },
+          "provenance": {
+            "section": "Results 6",
+            "table": "Table 3",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q5.1yr",
+          "delta": "At 1 year? (external validation; 1Y not in GMM)",
+          "approach": "Between-class comparison at 1Y as external validation of trajectory patterns (1Y timepoint excluded from GMM specification).",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "Class 1 isolated on PT/PI-LL/T1PA/UIV_PA/L1PA",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.01",
+                "n": null
+              },
+              {
+                "measure": "thoracic kyphosis",
+                "value": null,
+                "ci": null,
+                "p": 0.443,
+                "p_text": "0.443",
+                "n": null
+              },
+              {
+                "measure": "PJK delta CLD",
+                "value": "a|a|b|b",
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "PJK delta eta2",
+                "value": 0.077,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "SVA (trend, no pairwise survives)",
+                "value": null,
+                "ci": null,
+                "p": 0.078,
+                "p_text": "0.078",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "At 1Y Class 1 remained isolated for PT/PI-LL/T1PA/UIV_PA/L1PA (all <0.01). TK fully converged (0.443 NS). PJK delta a|a|b|b (<0.001, eta2=0.077, highest postop effect). SVA trend (0.078), no pairwise survived."
+          },
+          "provenance": {
+            "section": "Results 6",
+            "table": "Table 3",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q5.2yr",
+          "delta": "At 2 years?",
+          "approach": "Between-class ANOVA/Kruskal-Wallis; Bonferroni pairwise + CLD; eta2.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "PI-LL/T1PA/UIV_PA CLD",
+                "value": "a|b|b|b",
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "PI-LL eta2",
+                "value": 0.05,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "PI-LL C2,C3,C4",
+                "value": "4.2 / 5.2 / 3.0 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "L4-S1",
+                "value": null,
+                "ci": null,
+                "p": 0.67,
+                "p_text": "0.670",
+                "n": null
+              },
+              {
+                "measure": "thoracic kyphosis",
+                "value": null,
+                "ci": null,
+                "p": 0.961,
+                "p_text": "0.961",
+                "n": null
+              },
+              {
+                "measure": "T10-L2",
+                "value": null,
+                "ci": null,
+                "p": 0.069,
+                "p_text": "0.069",
+                "n": null
+              },
+              {
+                "measure": "PJK absolute angle",
+                "value": null,
+                "ci": null,
+                "p": 0.339,
+                "p_text": "0.339",
+                "n": null
+              },
+              {
+                "measure": "PJK delta CLD",
+                "value": "a|a|b|b",
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "PJK delta eta2",
+                "value": 0.064,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "PJK delta C1,C2,C3,C4",
+                "value": "-6.0+/-5.2 / -9.2+/-7.5 / -13.5+/-7.2 / -11.7+/-7.5 deg",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "At 2Y PI-LL/T1PA/UIV_PA showed a|b|b|b (Class 1 distinct, 2/3/4 indistinguishable; PI-LL 4.2/5.2/3.0; <0.001, eta2=0.050) despite divergent baselines. L4-S1 (0.670), TK (0.961), T10-L2 (0.069), PJK abs (0.339) NS. PJK delta a|a|b|b (<0.001, eta2=0.064): Classes 3-4 greater progressive PJK - the only param where 3-4 consistently split from 1-2 rather than Class 1 isolated."
+          },
+          "provenance": {
+            "section": "Results 6",
+            "table": "Table 3",
+            "figure": null
+          }
+        }
+      ],
+      "groups_by": "G1"
+    },
+    {
+      "id": "Q6",
+      "question_root": "Does overall sagittal variance decrease from baseline to 2 years (funneling), and does between-class variance equalize?",
+      "question_type": "comparative",
+      "serves_aim": "A2",
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q6.sdratio",
+          "delta": "Overall SD ratio (2Y/pre-op) per parameter?",
+          "approach": "SD ratio = SD at 2Y / SD at pre-op; ratio <1 indicates variance reduction. Parameters: PT, PI-LL, SVA, T1PA, UIV_PA, LL L1-S1.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "SD ratio range (6 params)",
+                "value": "0.64-0.93",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "All 6 parameters showed decreased overall variance pre-op->2Y (SD ratio 0.64-0.93, all <1)."
+          },
+          "provenance": {
+            "section": "Results 7",
+            "table": "Table 4",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q6.ftest",
+          "delta": "Is the overall variance reduction significant (F-test)?",
+          "approach": "Two-sample F-test of overall cohort SD change from pre-op to 2Y, per parameter.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [
+            "Q4.c2_nonresponse"
+          ],
+          "result": {
+            "estimates": [
+              {
+                "measure": "PI-LL",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "SVA",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "T1PA",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "UIV_PA",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "LL L1-S1",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "PT (NS)",
+                "value": null,
+                "ci": null,
+                "p": 0.184,
+                "p_text": "0.184",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Variance reduction significant for PI-LL, SVA, T1PA, UIV_PA, LL L1-S1 (all <0.001) but NOT PT (0.184), consistent with PT non-response in Class 2."
+          },
+          "provenance": {
+            "section": "Results 7",
+            "table": "Table 4",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q6.levene",
+          "delta": "Is between-class variance equal at pre-op and at 2Y (Levene)?",
+          "approach": "Levene test of equality of variance across the 4 classes, at pre-op and 2Y separately.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "baseline SVA",
+                "value": null,
+                "ci": null,
+                "p": 0.002,
+                "p_text": "0.002",
+                "n": null
+              },
+              {
+                "measure": "baseline LL L1-S1",
+                "value": null,
+                "ci": null,
+                "p": 0.017,
+                "p_text": "0.017",
+                "n": null
+              },
+              {
+                "measure": "2Y all parameters",
+                "value": null,
+                "ci": null,
+                "p": null,
+                "p_text": ">0.24",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Levene confirmed unequal baseline between-class variance for SVA (0.002) and LL L1-S1 (0.017); by 2Y non-significant for all parameters (>0.24) - variance equalized."
+          },
+          "provenance": {
+            "section": "Results 7",
+            "table": "Table 4",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q6.byclass",
+          "delta": "Which classes drive convergence or divergence?",
+          "approach": "Per-class SD ratios.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "Class 3 SD ratios (strongest convergence)",
+                "value": "0.69-0.84",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 1 PT SD ratio (divergence)",
+                "value": 1.32,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 1 T1PA SD ratio (divergence)",
+                "value": 1.29,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Class 3 drove the strongest convergence (SD ratios 0.69-0.84). Class 1 showed variance divergence for PT (1.32) and T1PA (1.29), consistent with its worsening, heterogeneous trajectory."
+          },
+          "provenance": {
+            "section": "Results 7",
+            "table": "Table 4",
+            "figure": null
+          }
+        }
+      ],
+      "groups_by": "G1"
+    },
+    {
+      "id": "Q7",
+      "question_root": "Do patient-reported outcomes differ across classes at baseline, 1 year, and 2 years, in change scores, and in MCID achievement?",
+      "question_type": "comparative",
+      "serves_aim": "A3",
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q7.miss6w",
+          "delta": "Are 6-week PROs analyzable?",
+          "approach": "Missingness assessment; 6-week PROs excluded from PRO analyses.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "ODI available at 6W",
+                "value": "165/335 (49%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "PCS/MCS available at 6W",
+                "value": "103/335 (31%)",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "6-week PROs excluded due to high missingness (ODI 165/335 [49%]; PCS/MCS 103/335 [31%])."
+          },
+          "provenance": {
+            "section": "Methods 6 / Results 8",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q7.baseline",
+          "delta": "Baseline absolute scores, between-class?",
+          "approach": "Between-class ANOVA/Kruskal-Wallis; Bonferroni pairwise; eta2/eps2.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "ODI",
+                "value": null,
+                "ci": null,
+                "p": 0.053,
+                "p_text": "0.053",
+                "n": null
+              },
+              {
+                "measure": "SF-36 MCS",
+                "value": null,
+                "ci": null,
+                "p": 0.577,
+                "p_text": "0.577",
+                "n": null
+              },
+              {
+                "measure": "NRS back pain",
+                "value": null,
+                "ci": null,
+                "p": 0.457,
+                "p_text": "0.457",
+                "n": null
+              },
+              {
+                "measure": "NRS leg pain",
+                "value": null,
+                "ci": null,
+                "p": 0.195,
+                "p_text": "0.195",
+                "n": null
+              },
+              {
+                "measure": "SF-36 PCS",
+                "value": null,
+                "ci": null,
+                "p": 0.014,
+                "p_text": "0.014",
+                "n": null
+              },
+              {
+                "measure": "PCS eps2",
+                "value": 0.024,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "SRS-22 total",
+                "value": null,
+                "ci": null,
+                "p": 0.023,
+                "p_text": "0.023",
+                "n": null
+              },
+              {
+                "measure": "SRS-22 eta2",
+                "value": 0.029,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "At baseline ODI (0.053), MCS (0.577), NRS back (0.457), NRS leg (0.195) NS. PCS (0.014, eps2=0.024) and SRS-22 total (0.023, eta2=0.029) differed on omnibus but no pairwise survived Bonferroni."
+          },
+          "provenance": {
+            "section": "Results 8",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q7.1yr",
+          "delta": "1-year absolute scores, between-class?",
+          "approach": "Between-class ANOVA/Kruskal-Wallis.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "ODI",
+                "value": null,
+                "ci": null,
+                "p": 0.547,
+                "p_text": "0.547",
+                "n": null
+              },
+              {
+                "measure": "PCS",
+                "value": null,
+                "ci": null,
+                "p": 0.274,
+                "p_text": "0.274",
+                "n": null
+              },
+              {
+                "measure": "MCS",
+                "value": null,
+                "ci": null,
+                "p": 0.136,
+                "p_text": "0.136",
+                "n": null
+              },
+              {
+                "measure": "SRS-22 total",
+                "value": null,
+                "ci": null,
+                "p": 0.393,
+                "p_text": "0.393",
+                "n": null
+              },
+              {
+                "measure": "NRS back pain",
+                "value": null,
+                "ci": null,
+                "p": 0.381,
+                "p_text": "0.381",
+                "n": null
+              },
+              {
+                "measure": "NRS leg pain",
+                "value": null,
+                "ci": null,
+                "p": 0.881,
+                "p_text": "0.881",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "No between-class differences at 1Y for ODI (0.547), PCS (0.274), MCS (0.136), SRS-22 (0.393), back (0.381), leg (0.881)."
+          },
+          "provenance": {
+            "section": "Results 8",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q7.2yr",
+          "delta": "2-year absolute scores, between-class?",
+          "approach": "Between-class ANOVA/Kruskal-Wallis.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "ODI",
+                "value": null,
+                "ci": null,
+                "p": 0.757,
+                "p_text": "0.757",
+                "n": null
+              },
+              {
+                "measure": "PCS",
+                "value": null,
+                "ci": null,
+                "p": 0.818,
+                "p_text": "0.818",
+                "n": null
+              },
+              {
+                "measure": "MCS",
+                "value": null,
+                "ci": null,
+                "p": 0.587,
+                "p_text": "0.587",
+                "n": null
+              },
+              {
+                "measure": "SRS-22 total",
+                "value": null,
+                "ci": null,
+                "p": 0.375,
+                "p_text": "0.375",
+                "n": null
+              },
+              {
+                "measure": "NRS back pain",
+                "value": null,
+                "ci": null,
+                "p": 0.195,
+                "p_text": "0.195",
+                "n": null
+              },
+              {
+                "measure": "NRS leg pain",
+                "value": null,
+                "ci": null,
+                "p": 0.912,
+                "p_text": "0.912",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "No between-class differences at 2Y for ODI (0.757), PCS (0.818), MCS (0.587), SRS-22 (0.375), back (0.195), leg (0.912)."
+          },
+          "provenance": {
+            "section": "Results 8",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q7.change",
+          "delta": "Change scores (baseline->2Y), between-class?",
+          "approach": "Change = timepoint - baseline; between-class ANOVA/Kruskal-Wallis; Bonferroni pairwise; eta2.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "ODI change",
+                "value": null,
+                "ci": null,
+                "p": 0.012,
+                "p_text": "0.012",
+                "n": null
+              },
+              {
+                "measure": "ODI change eta2",
+                "value": 0.035,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "Class 3 ODI change",
+                "value": "-26.6 +/- 14.5",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "ODI pairwise C3 vs C1",
+                "value": null,
+                "ci": null,
+                "p": 0.002,
+                "p_text": "0.002",
+                "n": null
+              },
+              {
+                "measure": "ODI pairwise C3 vs C2",
+                "value": null,
+                "ci": null,
+                "p": 0.005,
+                "p_text": "0.005",
+                "n": null
+              },
+              {
+                "measure": "SRS-22 change",
+                "value": null,
+                "ci": null,
+                "p": 0.017,
+                "p_text": "0.017",
+                "n": null
+              },
+              {
+                "measure": "SRS-22 change eta2",
+                "value": 0.033,
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "PCS change",
+                "value": null,
+                "ci": null,
+                "p": 0.352,
+                "p_text": "0.352",
+                "n": null
+              },
+              {
+                "measure": "MCS change",
+                "value": null,
+                "ci": null,
+                "p": 0.582,
+                "p_text": "0.582",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Change differed for ODI (0.012, eta2=0.035; Class 3 -26.6+/-14.5, Bonf-sig vs C1 p=0.002 and vs C2 p=0.005) and SRS-22 total (0.017, eta2=0.033). PCS (0.352) and MCS (0.582) change NS."
+          },
+          "provenance": {
+            "section": "Results 8",
+            "table": null,
+            "figure": null
+          }
+        },
+        {
+          "id": "Q7.mcid",
+          "delta": "MCID achievement rates, between-class?",
+          "approach": "MCID coded 1=achieved/0=stable/-1=worsened; between-class comparison of achievement proportions; Bonferroni.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "ODI MCID 1Y",
+                "value": null,
+                "ci": null,
+                "p": 0.639,
+                "p_text": "0.639",
+                "n": null
+              },
+              {
+                "measure": "ODI MCID 2Y",
+                "value": null,
+                "ci": null,
+                "p": 0.075,
+                "p_text": "0.075",
+                "n": null
+              },
+              {
+                "measure": "PCS MCID 1Y",
+                "value": null,
+                "ci": null,
+                "p": 0.02,
+                "p_text": "0.020",
+                "n": null
+              },
+              {
+                "measure": "SRS Appearance MCID 2Y",
+                "value": null,
+                "ci": null,
+                "p": 0.025,
+                "p_text": "0.025",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "ODI MCID NS at 1Y (0.639) and 2Y (0.075). PCS MCID 1Y (0.020) and SRS Appearance MCID 2Y (0.025) differed on omnibus but did not survive Bonferroni."
+          },
+          "provenance": {
+            "section": "Results 8",
+            "table": null,
+            "figure": null
+          }
+        }
+      ],
+      "groups_by": "G1"
+    },
+    {
+      "id": "Q8",
+      "question_root": "Which baseline and early-postoperative variables predict latent class membership (reference = Class 2)?",
+      "question_type": "predictive",
+      "serves_aim": null,
+      "applies_filter": "F1",
+      "analyses": [
+        {
+          "id": "Q8.screen",
+          "delta": "Which candidates survive univariable screening and collinearity pruning (Model A build)?",
+          "approach": "Univariable LRT vs null in multinomial logistic model (threshold p<0.10); Spearman |r|>0.60 collinearity pruning; bidirectional stepwise AIC.",
+          "analytic_n": null,
+          "adjustments": [],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "candidates passing LRT",
+                "value": "15/19",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "excluded for collinearity with PI-LL (|r|=0.85-0.91)",
+                "value": "PT, T1PA, UIV_PA",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "stepwise-AIC retained",
+                "value": "prior surgery, 3CO, PI, PI-LL pre-op, SVA pre-op",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "15/19 candidates passed univariable LRT (p<0.10). PT, T1PA, UIV_PA excluded for collinearity with PI-LL (|r|=0.85-0.91). Stepwise AIC retained prior surgery, 3CO, PI, pre-op PI-LL, pre-op SVA."
+          },
+          "provenance": {
+            "section": "Results 9",
+            "table": "Table 5",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q8.modelA_c1",
+          "delta": "Model A (baseline only): Class 1 vs Class 2?",
+          "approach": "Multinomial logistic regression, baseline predictors, reference Class 2; OR (95% CI).",
+          "analytic_n": null,
+          "adjustments": [
+            "prior surgery",
+            "3CO",
+            "PI",
+            "pre-op PI-LL",
+            "pre-op SVA"
+          ],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "absence of 3CO",
+                "value": "OR~0 (no C1 patient had 3CO)",
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "PI (per 1 deg)",
+                "value": 1.077,
+                "ci": null,
+                "p": 0.003,
+                "p_text": "0.003",
+                "n": null
+              },
+              {
+                "measure": "pre-op PI-LL (per 1 deg)",
+                "value": 0.932,
+                "ci": null,
+                "p": 0.007,
+                "p_text": "0.007",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Class 1 vs 2: absence of 3CO dominant (OR~0, <0.001; no C1 patient had 3CO); each 1 deg higher PI +7.7% odds (OR=1.077, 0.003); each 1 deg higher pre-op PI-LL paradoxically -odds (OR=0.932, 0.007), reflecting Class 1's low baseline deformity that later worsened."
+          },
+          "provenance": {
+            "section": "Results 9",
+            "table": "Table 5",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q8.modelA_c3",
+          "delta": "Model A (baseline only): Class 3 vs Class 2?",
+          "approach": "Multinomial logistic regression, baseline predictors, reference Class 2; OR (95% CI).",
+          "analytic_n": null,
+          "adjustments": [
+            "prior surgery",
+            "3CO",
+            "PI",
+            "pre-op PI-LL",
+            "pre-op SVA"
+          ],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "pre-op PI-LL (per 1 deg)",
+                "value": 1.268,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "3CO use",
+                "value": 5.68,
+                "ci": null,
+                "p": 0.029,
+                "p_text": "0.029",
+                "n": null
+              },
+              {
+                "measure": "prior spine surgery",
+                "value": 0.13,
+                "ci": null,
+                "p": 0.004,
+                "p_text": "0.004",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Class 3 vs 2: each 1 deg higher pre-op PI-LL +26.8% odds (OR=1.268, <0.001); 3CO ~6x odds (OR=5.68, 0.029); prior spine surgery -87% odds (OR=0.130, 0.004)."
+          },
+          "provenance": {
+            "section": "Results 9",
+            "table": "Table 5",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q8.modelA_c4",
+          "delta": "Model A (baseline only): Class 4 vs Class 2?",
+          "approach": "Multinomial logistic regression, baseline predictors, reference Class 2; OR (95% CI).",
+          "analytic_n": null,
+          "adjustments": [
+            "prior surgery",
+            "3CO",
+            "PI",
+            "pre-op PI-LL",
+            "pre-op SVA"
+          ],
+          "depends_on": [],
+          "result": {
+            "estimates": [
+              {
+                "measure": "pre-op PI-LL (per 1 deg)",
+                "value": 1.124,
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "3CO use",
+                "value": 4.44,
+                "ci": null,
+                "p": 0.005,
+                "p_text": "0.005",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Class 4 vs 2: each 1 deg higher pre-op PI-LL +12.4% odds (OR=1.124, <0.001); 3CO ~4.4x odds (OR=4.44, 0.005)."
+          },
+          "provenance": {
+            "section": "Results 9",
+            "table": "Table 5",
+            "figure": null
+          }
+        },
+        {
+          "id": "Q8.modelB",
+          "delta": "Model B (baseline + 6-week PI-LL): does 6-week correction predict class, and what drops out?",
+          "approach": "Multinomial logistic regression adding 6-week PI-LL (potentially modifiable surgical variable); stepwise AIC; reference Class 2.",
+          "analytic_n": null,
+          "adjustments": [
+            "baseline predictors",
+            "6-week PI-LL"
+          ],
+          "depends_on": [
+            "Q8.modelA_c1",
+            "Q8.modelA_c3",
+            "Q8.modelA_c4"
+          ],
+          "result": {
+            "estimates": [
+              {
+                "measure": "prior surgery & 3CO",
+                "value": "dropped by stepwise selection",
+                "ci": null,
+                "p": null,
+                "p_text": null,
+                "n": null
+              },
+              {
+                "measure": "6W PI-LL -> Class 1 (per 1 deg)",
+                "value": 1.702,
+                "ci": "1.321-2.193",
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "6W PI-LL -> Class 3 (per 1 deg)",
+                "value": 0.417,
+                "ci": "0.309-0.562",
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "6W PI-LL -> Class 4 (per 1 deg)",
+                "value": 0.741,
+                "ci": "0.682-0.805",
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              },
+              {
+                "measure": "pre-op PI-LL (all comparisons, retained)",
+                "value": "significant",
+                "ci": null,
+                "p": null,
+                "p_text": "<0.001",
+                "n": null
+              }
+            ],
+            "test_statistic": null,
+            "reported_text": "Adding 6W PI-LL, prior surgery and 3CO dropped out (suggesting they act through achieved correction). 6W PI-LL dominant: higher residual predicted Class 1 (OR=1.702, 1.321-2.193); lower residual predicted Class 3 (OR=0.417, 0.309-0.562) and Class 4 (OR=0.741, 0.682-0.805). Pre-op PI-LL retained independent significance in all comparisons (<0.001)."
+          },
+          "provenance": {
+            "section": "Results 9",
+            "table": "Table 5",
+            "figure": null
+          }
+        }
+      ],
+      "groups_by": null
+    }
+  ],
+  "reconciliation": {
+    "orphan_aims": [
+      {
+        "note": "All three stated aims now map to >=1 question: A1 -> Q1,Q2,Q3 (identifiability + distinct profiles); A2 -> Q4,Q5,Q6 (early heterogeneity + convergence/funneling); A3 -> Q7 (PRO recovery, addressed with a largely null result). No stated aim is unanswered."
+      }
+    ],
+    "orphan_methods": [
+      {
+        "method": "Posterior probability thresholds >0.80 and >0.90",
+        "source": "Methods 5",
+        "issue": "Prespecified but only >0.70 (93.1%) reported in Results 2.",
+        "type": "partial_report",
+        "ref": "Q1.quality"
+      },
+      {
+        "method": "Within-class paired Wilcoxon for all 11 parameters x 4 classes x 2 timepoints",
+        "source": "Methods 6",
+        "issue": "Text narrates only a subset (PI-LL all classes; PT/SVA/L1PA for Class 2; TK all classes; all params for Class 1). Remaining parameter x class results not narrated - presumably tabular (no such table supplied).",
+        "type": "partial_report",
+        "ref": "Q4"
+      },
+      {
+        "method": "MCID coding 1/0/-1 (achieved/stable/worsened)",
+        "source": "Methods 6",
+        "issue": "Only 'achieved' proportions and omnibus p reported; stable/worsened breakdown not given.",
+        "type": "partial_report",
+        "ref": "Q7.mcid"
+      },
+      {
+        "method": "eta2/eps2 effect sizes for omnibus tests",
+        "source": "Methods 6",
+        "issue": "Reported for a subset of comparisons only; many omnibus results give p without effect size.",
+        "type": "partial_report",
+        "ref": "Q2,Q5,Q7"
+      },
+      {
+        "method": "Bonferroni-corrected pairwise Wilcoxon matrices / CLD letters",
+        "source": "Methods 6",
+        "issue": "Full pairwise p-value matrices referenced via CLD but individual pairwise values largely not enumerated in text (belong to Tables 2-3, not supplied).",
+        "type": "tabular_not_supplied",
+        "ref": "Q3,Q5"
+      }
+    ],
+    "orphan_results": [
+      {
+        "result": "Frailty index (p=0.044, eps2=0.016)",
+        "source": "Results 3",
+        "issue": "Not enumerated among collected variables in Methods.",
+        "ref": "Q2.frailty"
+      },
+      {
+        "result": "Charlson comorbidity index (p=0.354)",
+        "source": "Results 3",
+        "issue": "Not in Methods variable list.",
+        "ref": "Q2.demo_ns"
+      },
+      {
+        "result": "ASA class (44.2%; between-class p=0.824)",
+        "source": "Results 1,3",
+        "issue": "Not in Methods variable list.",
+        "ref": "Q2.demo_ns"
+      },
+      {
+        "result": "Preoperative coronal Schwab classifier (chi2(9)=9.29)",
+        "source": "Results 4",
+        "issue": "Schwab classifier not defined or mentioned in Methods.",
+        "ref": "Q3.schwab"
+      },
+      {
+        "result": "SRS-22 Appearance subscore MCID (2Y p=0.025)",
+        "source": "Results 8",
+        "issue": "Methods lists SRS-22 total only; subscales not specified.",
+        "ref": "Q7.mcid"
+      },
+      {
+        "result": "Coefficient of variation (Table 4)",
+        "source": "Results 7 (table caption)",
+        "issue": "Not in the stated variance methods (SD ratio, F-test, Levene only).",
+        "ref": "Q6"
+      }
+    ],
+    "orphan_filters": [],
+    "consistency_flags": [
+      {
+        "flag": "Prior spine surgery direction",
+        "detail": "Descriptive (Results 3) frames Class 3-4 as HIGH prior-surgery (>60%) and Class 1 low (36%), but Model A (Results 9) gives prior surgery OR=0.130 for Class 3 vs Class 2 (i.e. prior surgery LOWERS Class 3 odds). Reconcilable only if Class 2's prior-surgery rate exceeds Class 3's; Class 2's rate is not stated. Verify against Table 1.",
+        "refs": [
+          "Q2.priorsurg",
+          "Q8.modelA_c3"
+        ]
+      },
+      {
+        "flag": "Duplicate reporting",
+        "detail": "'levels fused (p=0.164)' and 'operative time (p=0.506)' are stated twice in Results 3.",
+        "refs": [
+          "Q2.demo_ns"
+        ]
+      },
+      {
+        "flag": "PJK scope",
+        "detail": "Exclusion removes 2-year PJK (PJK angle<-28 AND delta<-22), yet PJK delta is analyzed as a continuous between-class outcome throughout Results 6. Not contradictory (severe categorical PJK excluded; continuous delta still measured) but the analyzed PJK-delta range is conditioned on that exclusion.",
+        "refs": [
+          "source.exclusion",
+          "Q5"
+        ]
+      },
+      {
+        "flag": "L4PA postop narration gap",
+        "detail": "L4PA is one of the 4 GMM parameters and appears in the Class-1-isolation list at 6W, but is not explicitly narrated at 1Y or 2Y in Results 6 (may be tabular in Table 3).",
+        "refs": [
+          "Q5.1yr",
+          "Q5.2yr"
+        ]
+      },
+      {
+        "flag": "Model A 15->5 path",
+        "detail": "15/19 passed LRT and 5 were retained after stepwise AIC, but the intermediate elimination path (beyond the 3 collinearity exclusions) is not enumerated.",
+        "refs": [
+          "Q8.screen"
+        ]
+      }
+    ],
+    "orphan_questions": [
+      {
+        "question": "Q8",
+        "issue": "The entire predictor analysis (Model A baseline + Model B 6-week PI-LL, all of Results 9) serves NONE of the three hypotheses in the supplied intro paragraph, which motivate only existence (A1), funneling (A2), and PRO recovery (A3). Either earlier intro text motivates prediction/modifiable-variable identification, or this is an unheralded analysis. Verify against the full Introduction.",
+        "severity": "high"
+      },
+      {
+        "question": "Q2",
+        "issue": "Between-class demographic/surgical comparison supports characterizing the phenotypes (A1) but 'classes differ surgically' is not itself hypothesized. Descriptive scaffolding, not a tested aim.",
+        "severity": "low"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+*.lock
+.ruff_cache/
+API_Key.txt
+creds.py
+
+# Virtual environments
+.venv

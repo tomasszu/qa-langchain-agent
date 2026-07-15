@@ -1,0 +1,146 @@
+{
+  "_meta": {
+    "build_note": "<string: what this extraction is / paper title>",
+    "raw_layer_only": "<string: reminder that NO stance/verdict/interpretation lives in this file; reported_text carries the paper's numbers + its own procedural logic only>",
+    "aims_source": "<'verbatim from intro' | 'reconstructed from analytic structure (FLAG)'>"
+  },
+  "source": {
+    "design": "<string: e.g. retrospective analysis of prospectively collected registry data>",
+    "database": "<string: registry name, trial ID, sites, enrollment window, ethics>",
+    "asd_definition_radiographic": "<string | null>",
+    "inclusion": [
+      "<string: one criterion per element>"
+    ],
+    "exclusion": [
+      "<string: one criterion per element>"
+    ],
+    "base_n": "<number | null>",
+    "sample_handling": "<string: missing-data approach; complete-case vs FIML; who was dropped>",
+    "n_drift_notes": [
+      "<string: each place analytic n departs from base_n and why>"
+    ],
+    "timeframe": "<string>",
+    "population_descriptors": {
+      "<descriptor name>": "<value e.g. 'mean +/- SD'>"
+    },
+    "filter_registry": [
+      {
+        "id": "F1",
+        "label": "<string: e.g. base analytic cohort = inclusion criteria>",
+        "definition": {
+          "<composition of dictionary variables, or 'criteria': [...]>": "<...>"
+        },
+        "analytic_n": "<number | null: countable BEFORE analysis>"
+      }
+    ],
+    "grouping_registry": [
+      {
+        "id": "G1",
+        "label": "<string: analysis-DERIVED grouping, e.g. GMM latent class, tertile>",
+        "derived_from": "<question id that produces this grouping>",
+        "note": "<string: per-level n is a RESULT, not a pre-countable filter n>",
+        "levels": {
+          "<level name>": "<label / n>"
+        }
+      }
+    ],
+    "aims": [
+      {
+        "id": "A1",
+        "parent": "<aim id | null>",
+        "type": "<primary | secondary | exploratory>",
+        "statement": "<verbatim aim/hypothesis from the intro>"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "Q1",
+      "question_root": "<concept-level question, NO test named>",
+      "question_type": "<descriptive | comparative | associative | predictive | trajectory | classification>",
+      "serves_aim": "<aim id | null (null => candidate orphan_question)>",
+      "applies_filter": "<filter id | null (null = base cohort F1)>",
+      "groups_by": "<grouping id | null (null = not a grouped comparison, or grouping is the outcome)>",
+      "analyses": [
+        {
+          "id": "Q1.x",
+          "delta": "<string appended to root; full_question = root + ' ' + delta; '' when this node IS the root question>",
+          "approach": "<stat method + variable operationalization + the paper's OWN procedural logic (e.g. 'non-parametric per Shapiro-Wilk')>",
+          "analytic_n": "<number | null>",
+          "adjustments": [
+            "<covariate / model term>"
+          ],
+          "depends_on": [
+            "<analysis id whose result gated this one (analytic DAG edge)>"
+          ],
+          "result": {
+            "estimates": [
+              {
+                "measure": "<what is being reported, e.g. 'OR', 'eps2', 'median diff', 'BIC k=4'>",
+                "value": "<number | string | null>",
+                "ci": "<string | null, e.g. '1.32-2.19'>",
+                "p": "<number | null: null when the paper reports only a bound>",
+                "p_text": "<verbatim: '0.03' | '<0.001' | null>",
+                "n": "<number | null>"
+              }
+            ],
+            "test_statistic": "<string | null, e.g. 'U=1234', 'chi2(9)=9.29'>",
+            "reported_text": "<paper's numeric report in brief; NO verdict about whether it supports the aim>"
+          },
+          "provenance": {
+            "section": "<string>",
+            "table": "<string | null>",
+            "figure": "<string | null>"
+          }
+        }
+      ]
+    }
+  ],
+  "reconciliation": {
+    "orphan_aims": [
+      {
+        "aim": "<aim id>",
+        "issue": "<stated but no question maps to it>"
+      }
+    ],
+    "orphan_questions": [
+      {
+        "question": "<question id>",
+        "issue": "<analysis present but serves no stated aim>",
+        "severity": "<low|medium|high>"
+      }
+    ],
+    "orphan_methods": [
+      {
+        "method": "<string>",
+        "source": "<methods section>",
+        "issue": "<specified but not / only partly reported>",
+        "type": "<partial_report | not_reported | tabular_not_supplied>",
+        "ref": "<question/analysis id>"
+      }
+    ],
+    "orphan_results": [
+      {
+        "result": "<string>",
+        "source": "<results section>",
+        "issue": "<reported with no method setup>",
+        "ref": "<question/analysis id>"
+      }
+    ],
+    "orphan_filters": [
+      {
+        "filter": "<filter id>",
+        "issue": "<defined but never analyzed>"
+      }
+    ],
+    "consistency_flags": [
+      {
+        "flag": "<short name>",
+        "detail": "<the internal tension>",
+        "refs": [
+          "<ids>"
+        ]
+      }
+    ]
+  }
+}
