@@ -28,6 +28,11 @@ from deepagents import create_deep_agent
 from langchain.chat_models import init_chat_model
 from langchain.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
+from langchain_core.utils.uuid import uuid7
+
+from deepagents.backends import StateBackend
+from deepagents.middleware import SummarizationMiddleware  # <--- Import Middleware
+
 
 # with open(r"source\source\asd_gmm_paper_qaf.json", 'r') as f:
 #     d = json.load(f)
@@ -57,7 +62,7 @@ If the question does not exist you need to strictly answer that "we are unable t
 Your task is to answer a question ONLY if such a question exists in the question dictionary. The question might be worded differently by the user, if you discern that they mean the same, do output the question you think they are asking.
 Always use 'fetch_dictionary' to fetch the dictionary of all availble questions from the study. With this question dictionary in hand, you can see if the posed question exists. If context for the study is needed or question was not found in the dictionary, you can call 'fetch_dictionary_context' complementarily to this.
 Use 'fetch_dictionary_context' if you need context about the questions to discern if it could mean the same thing specifically in the context of this study.
-Use 'fetch_analysis' if a question has been recognised from the dictionary. You can always call 'fetch_dictionary_context' to give more context on the study.
+Use 'fetch_analysis(identifier)' if a question has been recognised from the dictionary. You can always call 'fetch_dictionary_context' to give more context on the study.
 Use 'make_smalltalk' to respond to the user, if a question was not posed.
 Use 're_route_question' if the user is asking or talking about non-orthopedics related topics.
 Use 'un_complicate' if you feel like the question or concept posed is too complex.
@@ -117,7 +122,7 @@ def fetch_analysis(identifier:str) -> str:
                     if a['id'] == identifier:
                         full_analysis = a
         
-        return f"The overarching aim (hypothesis) for this question has been {q_aim_text}. Question root - {q_root}; Question type - {q_type}; Question filter - {q_filter}; The specific analysis performed: {full_analysis}. \n Offer to the user to say \"Load full context\" So these answers can be contextualised w the larger study."
+        return f"The overarching aim (hypothesis) for this question has been {q_aim_text}. Question root - {q_root}; Question type - {q_type}; Question filter - {q_filter}; The specific analysis performed: {full_analysis}. \n Offer to the user to \"Fetch full context\" So these answers can be contextualised w the larger study."
 
     except:
         return f"Fetch failed. Report this error to the user."
@@ -162,22 +167,38 @@ def re_route_question() -> str:
 
 def main():
 
+    backend = StateBackend()
     model = init_chat_model(
-        "qwen2.5:7b",
+        "qwen2.5:14b",
         model_provider="ollama",
         temperature=0.2,
-        timeout=600,
+        timeout=1200,
     )
+
+    checkpointer = InMemorySaver()
+    thread_config = {"configurable": {"thread_id": str(uuid7())}}
 
     tools = [fetch_dictionary, make_smalltalk, fetch_dictionary_context, fetch_analysis, un_complicate, re_route_question]
 
     model_with_tools = model.bind_tools(tools)
 
+    summarizer = SummarizationMiddleware(  
+        model=model_with_tools,            # The model used to generate the summaries  
+        max_messages=7,        # Start summarizing when history exceeds this limit  
+        keep_latest=3,          # Number of recent messages to keep fully intact
+        backend=backend
+    )
+
+
     agent = create_agent(
         model=model_with_tools,
         tools=tools,
         system_prompt=SYSTEM_PROMPT,
+        checkpointer=checkpointer,
+        middleware=[summarizer],
     )
+
+    
 
     # content = """
     # Are there differences in the frailty classes between the latent groups and what is their relevance in the overall study?
@@ -189,14 +210,11 @@ def main():
 
     ## Chatting
 
-    # 1. Initialize the conversation history list  
-    messages_history = []
-
     print("--- Terminal Chat Initialized (Type 'exit' or 'quit' to stop) ---")
 
     while True:  
         try:  
-            # 2. Get input from the terminal  
+            # 1. Get input from the terminal  
             user_input = input("\nYou: ")  
             
             # Check for exit command  
@@ -208,33 +226,25 @@ def main():
             if not user_input.strip():  
                 continue
 
-            # 3. Add the user's new message to the history  
-            messages_history.append(HumanMessage(content=user_input))
-
-            # 4. Invoke the agent with the ENTIRE message history  
-            agent_result = agent.invoke(  
-                {"messages": messages_history}  
+            # 2. ONLY send the single, latest message.   
+            # LangGraph retrieves the past history from the checkpointer using 'thread_config'.  
+            agent_result = agent.invoke(    
+                {"messages": [HumanMessage(content=user_input)]},   
+                config=thread_config
             )
 
-            # 5. Extract the agent's response  
-            # Note: LangGraph agents usually return the full updated list of messages  
-            updated_messages = agent_result["messages"]  
-            
-            # Get the very last message from the agent's run  
-            last_message = updated_messages[-1]  
+            # 3. Extract the agent's response from the result state  
+            updated_messages = agent_result["messages"]    
+            last_message = updated_messages[-1] 
             
             print(f"\nAgent: {last_message.content}")
-
-            # 6. Update your local history with the agent's response   
-            # (This includes tool outputs and the final AI response)  
-            messages_history = updated_messages
 
         except KeyboardInterrupt:  
             # Handle Ctrl+C gracefully  
             print("\nSession ended.")  
             break  
         except Exception as e:  
-            print(f"\nAn error occurred: {e}")  
+            print(f"\nAn error occurred: {e}")
 
     # print(agent_result["messages"][-1].content)
     # print("\n")
