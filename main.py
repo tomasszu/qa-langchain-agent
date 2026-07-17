@@ -3,7 +3,7 @@ import urllib.error
 import urllib.request
 import creds
 
-from langchain_core.messages import HumanMessage, AIMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
 """
 This code aims to:

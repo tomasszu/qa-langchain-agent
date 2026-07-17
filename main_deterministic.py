@@ -35,7 +35,7 @@ import deepagents
 print(langchain.__version__)  
 print(deepagents.__version__)  
 
-from langchain_core.messages import HumanMessage, AIMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
 # Set LangSmith environment variables BEFORE importing LangChain modules  
 os.environ["LANGSMITH_TRACING"] = "true"  
@@ -191,6 +191,19 @@ def rank_candidates(user_input: str, question_index: list[dict], top_k: int = 10
 
 
 def main():
+
+    model = init_chat_model(
+        "qwen2.5:14b",
+        model_provider="ollama",
+        temperature=0.2,
+        timeout=1200,
+    )
+
+    with open(r"source\agent\semantic_matcher.md", "r", encoding="utf-8") as file:
+        sys_pmt_semantic_matcher = file.read()
+
+    
+
 
     try:
 
