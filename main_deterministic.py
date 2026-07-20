@@ -11,8 +11,6 @@ This code aims to:
 
 
 import os
-import urllib.error
-import urllib.request
 import creds
 import unicodedata
 import re
@@ -20,6 +18,7 @@ import re
 import nltk
 from nltk.stem import WordNetLemmatizer
 from nltk.corpus import stopwords
+
 # nltk.download('wordnet')
 # nltk.download('stopwords')
 
@@ -54,21 +53,21 @@ SYNONYM_MAP = {
     "find": "exist",  
     "separated": "distinct",  
     "separate": "distinct",  
-    "difference": "distinct",  
-    "differences": "distinct",  
-    "model": "solution",  
+    #"difference": "distinct",  
+    #"differences": "distinct",  
+    #"model": "solution",  
 }
 
 import json
-from langchain.agents import create_agent
-from deepagents import create_deep_agent
 from langchain.chat_models import init_chat_model
-from langchain.tools import tool
-from langgraph.checkpoint.memory import InMemorySaver
-from langchain_core.utils.uuid import uuid7
 
-from deepagents.backends import StateBackend
-from deepagents.middleware import SummarizationMiddleware  # <--- Import Middleware
+from pydantic import BaseModel
+from typing import Optional
+
+# Helper function to read .md files  
+def load_template(filepath):  
+    with open(filepath, "r", encoding="utf-8") as file: 
+        return file.read()
 
 def remove_stopwords(text: str) -> str:
     stop_words = STOP_WORDS
@@ -110,7 +109,7 @@ def extract_keywords(text: str) -> list:
     return keywords
 
 
-def build_question_index(j_file) -> dict:
+def build_question_index(j_file: dict) -> list[dict]:
     """Fetch the dictionary of Questions and deltas.
     """
     try:
@@ -137,7 +136,7 @@ def build_question_index(j_file) -> dict:
         return qi
 
     except Exception as e:
-        return f"Fetch failed: {str(e)}"
+        raise f"Fetch failed: {str(e)}"
 
 def apply_synonym_map(text: str) -> str:  
     words = text.split()  
@@ -178,7 +177,7 @@ def score_question_item(user_input_norm: str, item: dict) -> dict:
         "item": item,  
     }
 
-def rank_candidates(user_input: str, question_index: list[dict], top_k: int = 10) -> list[dict]:  
+def rank_candidates(user_input: str, question_index: list[dict], top_k: int = 10) -> list[dict]:
 
     scored = [  
         score_question_item(user_input, item)  
@@ -187,6 +186,57 @@ def rank_candidates(user_input: str, question_index: list[dict], top_k: int = 10
 
     scored.sort(key=lambda x: x["score"], reverse=True)
     return scored[:top_k]
+
+def fetch_analysis(identifier:str, d:json) -> str:
+    """
+    Intended to give the user an answer. Fetch the question, the performed analysis and the results of the performed analysis.
+
+    Args:
+        identifier: A string consisting of the f"{question_numer}.{analysis_performed}" e.g. "Q1.fit".
+    """
+    try:
+
+
+        question_nr = identifier.split('.')[0]
+
+
+        for q in d['questions']:
+            if q["id"] == question_nr:
+                q_root = q["question_root"]
+                q_type = q["question_type"]
+                q_aim = q["serves_aim"]
+                q_filter = q["applies_filter"]
+                q_aim_text = None
+                full_analysis = None
+                for t in d['source']['aims']:
+                    if t["id"] == q_aim:
+                        q_aim_text = t["statement"]
+                for a in q['analyses']:
+                    #qa[a['id']] = (q['question_root'], a['delta'])
+                    if a['id'] == identifier:
+                        full_analysis = a
+        
+        return f"The overarching aim (hypothesis) for this question has been {q_aim_text}. Question root - {q_root}; Question type - {q_type}; Question filter - {q_filter}; The specific analysis performed: {full_analysis}."
+
+    except:
+        raise f"Fetch failed. Report this error to the user."
+
+
+def classify_simple_input(user_input: str) -> str:  
+    t = user_input.strip().lower()
+
+    smalltalk = ["hi", "hello", "hey", "thanks", "thank you", "bye", "goodbye"]
+
+    if any(word in t for word in smalltalk):
+        return "smalltalk"
+    
+    return "candidate_question"
+
+class QuestionMatch(BaseModel):
+    match_found: bool
+    matched_id: Optional[str] = None
+    confidence: float
+    reason: str
     
 
 
@@ -195,14 +245,21 @@ def main():
     model = init_chat_model(
         "qwen2.5:14b",
         model_provider="ollama",
-        temperature=0.2,
+        temperature=0.1,
         timeout=1200,
     )
 
-    with open(r"source\agent\semantic_matcher.md", "r", encoding="utf-8") as file:
-        sys_pmt_semantic_matcher = file.read()
+    structured_model = model.with_structured_output(QuestionMatch)
 
-    
+    # Load the templates for question lookup llm
+    sys_prompt_temp = load_template("source/qa_agent/semantic_matcher.md")
+    candidate_temp = load_template("source/qa_agent/candidate_template.md")
+    hum_prompt_temp = load_template("source/qa_agent/human_prompt.md")
+
+    # Load the templates for answer interpreter llm
+    interp_sys_prompt_temp = load_template("source/interpreter_agent/system_prompt.md")
+    interp_agent_temp = load_template("source/interpreter_agent/agent_prompt.md")
+
 
 
     try:
@@ -211,7 +268,7 @@ def main():
             j = json.load(f)
 
     except Exception as e:
-        return f"Fetch failed: {str(e)}"
+        raise f"Fetch failed: {str(e)}"
 
     dictionary = build_question_index(j_file = j)
 
@@ -227,11 +284,16 @@ def main():
             # Check for exit command  
             if user_input.strip().lower() in ["exit", "quit"]:  
                 print("Goodbye!")  
-                break  
+                break
                 
             # Skip empty inputs  
             if not user_input.strip():  
                 continue
+
+            if classify_simple_input(user_input) == "smalltalk":
+                print(f"\nAgent: Please ask a study related question, consult this list: \n\n {dictionary}")
+                continue
+
 
             # normalise user input
 
@@ -239,13 +301,67 @@ def main():
 
             print(f"asked_normalized: {user_input_norm}")
 
-            candidates = rank_candidates(user_input_norm, dictionary, top_k=7)
+            candidates = rank_candidates(user_input_norm, dictionary, top_k=6)
 
             print("\nTop matches:")  
             for c in candidates:  
                 print(f"- {c['id']} | score={c['score']:.3f}")  
                 print(f"  delta: {c['item']['delta']}")  
                 print(f"  root: {c['item']['root']}")
+
+            candidate_text_list = []
+            for c in candidates:
+                filled_cand = candidate_temp.format(
+                    id = c['id'], score = c['score'], delta = c['item']['delta'], root = c['item']['root']
+                )
+                candidate_text_list.append(filled_cand)
+
+            # Join the candidates with double newlines  
+            candidate_text = "\n\n".join(candidate_text_list)
+
+            # Generate the final human prompt  
+            final_prompt = hum_prompt_temp.format(  
+                user_query=user_input, candidate_text=candidate_text  
+            )
+
+            qa_messages = [  
+                SystemMessage(content=sys_prompt_temp),  
+                HumanMessage(content=final_prompt)
+            ]
+
+            print("-----Final prompt-----")
+            print(final_prompt)
+
+            response = structured_model.invoke(qa_messages)
+            print(f"\nAgent: {response}")
+
+            if response.match_found and response.confidence >= 0.75:  
+                accepted_id = response.matched_id
+            else:  
+                print(f"\nAgent: Please ask a study related question, consult this list: \n\n {dictionary}")
+                continue
+
+            return_analysis = fetch_analysis(accepted_id, j)
+
+            filled_interp_agent_prompt = interp_agent_temp.format(user_query=user_input, analysis=return_analysis)
+
+            interp_messages = [
+                SystemMessage(content=interp_sys_prompt_temp),
+                HumanMessage(content=filled_interp_agent_prompt)
+            ]
+
+            print(return_analysis)
+
+            response = model.invoke(interp_messages)
+
+            print(f"\nAgent: {response.content}")
+
+
+
+
+
+
+
 
         except KeyboardInterrupt:  
             # Handle Ctrl+C gracefully  

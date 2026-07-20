@@ -4,7 +4,7 @@ Your task is to compare a user's question against a shortlist of candidate study
 
 Rules:  
 - Only select a candidate if it clearly matches the user's intended meaning.  
-- If no candidate is a sufficiently good semantic match, return no_match.  
+- If no candidate is a sufficiently good semantic match, return false.  
 - Do not answer the user’s question.  
 - Do not use general knowledge.  
-- Be conservative: if uncertain, prefer no_match.
+- Be conservative: if uncertain, prefer match_found=false.
